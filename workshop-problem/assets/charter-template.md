@@ -22,7 +22,16 @@ framing.>
 The work is complete when ALL of the following hold. Prefer criteria a test or a
 measurement can decide; for a judgement call, name *who* decides it.
 
-- [ ] <criterion — e.g. "estimator matches `stats.effective_dof` on fixture X to 1e-8">
+For numerical correctness, name the reference, what it shares with the candidate,
+and an error the check should catch. Example for two column means with missing data:
+
+- [ ] On rows `(2, 4), (6, missing), (missing, 10)`, the available-case means
+  equal `(4, 7)` exactly. Reference: average each observed column by hand.
+  Only the input rows are shared.
+- [ ] The same comparison rejects `(2, 4)`, the values obtained by dropping
+  every incomplete row. Record the observed mismatch.
+
+Other examples:
 - [ ] <criterion — e.g. "runs in < 2 s on the 10k-row fixture">
 - [ ] <criterion — e.g. "new public function has a passing test in `test_*.py`">
 - [ ] <criterion — e.g. "result reviewed and accepted by <name>">  ← judgement call
