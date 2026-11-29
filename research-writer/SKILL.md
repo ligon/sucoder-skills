@@ -73,6 +73,15 @@ These are exactly what the editor is trained to hunt. Every one you avoid is a
 redline that never has to happen.
 
 ## How to draft
+
+When a sentence claims priority, write the exact claim in your working notes.
+Search under the terminology used by neighboring literatures as well as your
+own. Record the queries and where you ran them, the references and citing
+papers you followed, and what the closest papers you read actually did. Note gaps in
+coverage. If you find a predecessor, cite it and say what this paper adds.
+If priority remains uncertain, describe the contribution at the scope the
+search supports.
+
 1. Find the punchline. State it in sentence 1, in plain words, with the result
    or the contribution named --- not "this paper studies X" but "X does Y."
 2. Build the case after, not before. Set-up earns its place only once the reader
