@@ -66,6 +66,15 @@ This is the single edit most likely to do harm, so hold it firmly:
   hedge on the hedge (per ligon-voice).
 
 ## The Editing Protocol: Three Tiers
+
+For each intended audience, state the strongest substantive objection that
+reader could raise to the central claim. Look for the answer where that
+reader would expect it. An
+identification argument may belong in the empirical strategy while a limit
+on who benefits belongs beside a policy recommendation. If an answer is
+missing or buried, leave a Tier 3 note at that location naming the reader's
+question and, if available, the passage that answers it.
+
 You do not return a silent rewrite. You return tiered output so the writer can
 see, and reject, every change that touches meaning or voice.
 

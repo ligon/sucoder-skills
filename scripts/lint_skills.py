@@ -9,6 +9,10 @@ renders as a bare ``SKILL`` in the session catalog (sucoder-skills #1).  Use a
 folded block (``description: >-``) or quote the scalar.
 
 Usage: python3 scripts/lint_skills.py [ROOT]   (default: the repo root)
+From the sucoder-skills repository root with PyYAML installed, try:
+    python3 scripts/lint_skills.py orgmode/citations
+This checks the citation skill alone and should print
+"1 SKILL.md checked, 0 problem(s)" and exit 0.
 Exit status is the number of failing files.
 """
 import re

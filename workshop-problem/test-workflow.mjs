@@ -20,12 +20,15 @@ const approval = { verdict: 'approve', mustFix: [], residualRisks: [], summary: 
 
 async function run({
   criteria = [means.criterion], attempts = [holds], review = approval, budget = {},
+  charter = 'Verify the agreed criteria. ' + criteria.join(', '), grounding = {},
 } = {}) {
   let attempted = 0
   let reviewPrompt
+  const calls = []
   async function agent(prompt, { label }) {
+    calls.push({ label, prompt })
     if (label === 'ground') {
-      return { summary: '', machinery: [], reusePlan: [], numericalCriteria: criteria, blockers: [] }
+      return { summary: '', machinery: [], reusePlan: [], numericalCriteria: criteria, blockers: [], ...grounding }
     }
     if (label === 'implement' || label.startsWith('converge:')) {
       return { summary: 'Attempted the charter.', changes: [] }
@@ -36,9 +39,9 @@ async function run({
     reviewPrompt = prompt
     return review
   }
-  const args = { charter: 'Verify the agreed criteria. ' + criteria.join(', '), maxIterations: attempts.length }
+  const args = { charter, maxIterations: attempts.length }
   const result = await workflow(args, agent, tasks => Promise.all(tasks.map(task => task())), () => {}, budget, () => {})
-  return { result, reviewPrompt }
+  return { result, reviewPrompt, calls }
 }
 
 test('the reviewer and caller receive both observed outcomes', async () => {
@@ -103,4 +106,32 @@ test('a revision cannot inherit evidence when its review is skipped', async () =
   assert.equal(result.green, false)
   assert.deepEqual(result.numericalChecks, [])
   assert.ok(!reviewPrompt.includes(means.fault))
+})
+
+const pooledMeanClaim = 'For any two nonempty groups, averaging the group means gives the pooled mean.'
+const witness = 'Groups [0] and [2, 2] are nonempty. Their means average to 1 and their pooled mean is 4/3.'
+
+test('a witness against a required theorem goes back to the human before proof drafting', async () => {
+  const blockers = [{ question: witness, blocks: 'Proof of the agreed statement' }]
+  const { result, calls } = await run({ charter: 'Prove: ' + pooledMeanClaim, grounding: { summary: witness, blockers } })
+  assert.deepEqual(calls.map(call => call.label), ['ground'])
+  assert.ok(calls[0].prompt.includes(pooledMeanClaim))
+  assert.match(calls[0].prompt, /skeptic before a proof is drafted/)
+  assert.equal(result.status, 'blocked')
+  assert.deepEqual(result.blockers, blockers)
+})
+
+test('a permitted refutation reaches implementation and final review', async () => {
+  const { calls, reviewPrompt } = await run({ charter: 'Prove or refute: ' + pooledMeanClaim, grounding: { summary: witness } })
+  assert.ok(calls.find(call => call.label === 'implement').prompt.includes(witness))
+  assert.ok(reviewPrompt.includes(witness))
+})
+
+test('an inconclusive search leaves the proof obligation with the final reviewer', async () => {
+  const summary = 'Tested singleton pairs only. No counterexample found. The unequal-size case remains open.'
+  const review = { ...approval, verdict: 'reject', mustFix: ['A proof is still missing.'] }
+  const { result, reviewPrompt } = await run({ charter: 'Prove: ' + pooledMeanClaim, grounding: { summary }, review })
+  assert.ok(reviewPrompt.includes(summary))
+  assert.match(reviewPrompt, /search that found no counterexample leaves the claim open/)
+  assert.equal(result.green, false)
 })
