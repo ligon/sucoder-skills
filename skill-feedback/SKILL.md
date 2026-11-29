@@ -45,7 +45,8 @@ search term with the affected skill and search again for distinctive symptoms.
 ```bash
 gh issue list --repo ligon/sucoder-skills --state all \
   --search '"skill-name"' --limit 100
-gh issue view 123 --repo ligon/sucoder-skills --comments
+gh issue view 123 --repo ligon/sucoder-skills \
+  --json number,title,state,body,labels,assignees,comments,createdAt,updatedAt
 ```
 
 A bounded search may omit older matches; refine the query when results reach

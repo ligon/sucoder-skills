@@ -30,7 +30,8 @@ limit is 30. Disclose filters and truncation.
 
 ```bash
 issue=123
-gh issue view "$issue" --repo "$repo" --comments
+gh issue view "$issue" --repo "$repo" \
+  --json number,title,state,body,labels,assignees,comments,createdAt,updatedAt
 gh pr list --repo "$repo" --state all --search "#$issue" --limit 100 \
   --json number,title,url,state,baseRefName,mergedAt
 ```
