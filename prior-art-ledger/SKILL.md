@@ -133,6 +133,13 @@ Anchored check, not a general review. For each new or changed symbol:
 - **Test check.** New behavior gets a test; reused behavior should already be
   covered—confirm and run the relevant tests.
 
+If the work creates or extends a reusable tool, put one worked invocation in
+the tool's committed usage documentation. Give a small input with a known
+answer, the command to run (including the working directory), and the result
+a caller should observe. Try the handoff in a fresh session using only that
+documentation and the committed files. Record what happened and fix any
+missing instruction the trial exposes.
+
 Report findings as: `CONTRADICTION` (violates a ledger entry), `REINVENTION`
 (duplicates existing tested code), or `OK (anchored on §N)`. Anything not tied
 to a ledger entry is out of scope for this pass—say so rather than padding.
