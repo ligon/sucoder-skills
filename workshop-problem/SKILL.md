@@ -83,7 +83,11 @@ and fill it in *with* the human:
 - **§1 Scope & non-goals** — the non-goals are what stop scope creep later.
 - **§2 Definition of done** — the heart of it. Write each criterion so a test,
   a measurement, or a named person can *decide* it. Vague criteria make
-  "converge until green" meaningless.
+  "converge until green" meaningless. For a numerical correctness claim, agree
+  on the source of the expected value, the tolerance (if needed), and a plausible
+  error the check should detect. Identify any data, fitted parameters, or code
+  shared with the reference that could hide that error. If an independent check
+  is unavailable, record the limitation in §5 and scope the claim accordingly.
 - **§3 Constraints & assumptions**, **§4 Links** (→ prior-art ledger if this is
   code-in-a-repo), **§5 Open questions**.
 
@@ -116,7 +120,9 @@ In **any other harness** (or for a small problem), run the same phases by hand:
   reuse/extend over new (per the ledger). Add tests via `test-generator`.
 - **4 Red-team.** Adversarially attack (3) **against the charter's §2** — try to
   show a criterion fails, an assumption is violated, an edge case breaks it. Use
-  independent skeptics; default to "not yet" when uncertain.
+  independent skeptics; default to "not yet" when uncertain. For a numerical
+  criterion, run the agreed check on the candidate and on a deliberately faulty
+  case. Record both outcomes and verify the faulty case fails for the expected reason.
 - **5 Converge.** Evaluate against every §2 criterion. If all green and the
   red-team found nothing surviving, done. Otherwise feed the findings back to
   (3) and repeat — up to a hard iteration cap. If the cap is hit without green,

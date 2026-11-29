@@ -115,7 +115,7 @@ if (!impl) return { status: 'error', phase: 'Implement', message: 'implementatio
 
 // ---- Phases 4–5: Red-team ↔ Converge loop ---------------------------------
 const LENSES = [
-  { key: 'criteria', focus: 'Go criterion by criterion through charter §2. For each, try to show it does NOT yet hold. A criterion you cannot decide is itself a finding.' },
+  { key: 'criteria', focus: 'Go criterion by criterion through charter §2. For each, try to show it does NOT yet hold. For numerical correctness, trace the expected value to its source and examine shared dependencies. Run the agreed check on the candidate and the faulty case. Report any missing evidence or failure to reject the faulty case for the expected reason. A criterion you cannot decide is itself a finding.' },
   { key: 'invariants', focus: 'Attack the assumptions and invariants from the grounding. Find an input or state that violates one and breaks the result.' },
   { key: 'edges', focus: 'Hunt edge cases, boundary conditions, and failure modes the implementation glosses over.' },
 ]
