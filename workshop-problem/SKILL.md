@@ -122,14 +122,17 @@ In **any other harness** (or for a small problem), run the same phases by hand:
   show a criterion fails, an assumption is violated, an edge case breaks it. Use
   independent skeptics; default to "not yet" when uncertain. For a numerical
   criterion, run the agreed check on the candidate and on a deliberately faulty
-  case. Record both outcomes and verify the faulty case fails for the expected reason.
+  case. Record both observed outcomes for each agreed check and verify the faulty case
+  fails for the expected reason. Repeat the checks after each revision.
 - **5 Converge.** Evaluate against every §2 criterion. If all green and the
   red-team found nothing surviving, done. Otherwise feed the findings back to
   (3) and repeat — up to a hard iteration cap. If the cap is hit without green,
   report *honestly* as not-converged with the open criteria; do not declare
   victory.
 - **6 Review.** Final adversarial pass: `code-reviewer` for code,
-  `technical-editor` for prose. Surface residual risks for human sign-off.
+  `technical-editor` for prose. Review the numerical observations against the
+  signed charter. Completion requires an approving review with no must-fix
+  items. Surface residual risks for human sign-off.
 
 When the problem is large enough to want parallel finders and multi-vote
 adversarial verification, the workflow already provides it; escalate breadth
