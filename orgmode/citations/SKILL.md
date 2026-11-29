@@ -24,6 +24,14 @@ license: Apache-2.0
 6. **Complementary Tools** — `citar` is configured as the citation picker; use its interface to search Zotero/BibTeX entries and insert org-cite links quickly.
 
 ## House Rules
+
+When adding or correcting a bibliography entry, open the publisher or registry record
+for the version cited. Check author names and order, title, year, venue or
+series, and identifier. Resolve the DOI or other identifier and confirm it
+points to that version. A working paper and a journal article can share
+authors and a title. Preserve the existing citation key when correcting
+fields. If a field cannot be confirmed, flag it for the author.
+
 - See file:references/house-rules.org for bibliography locations, processor defaults, and syntax expectations. Update if citation workflows change.
 
 ## Prompts for the Agent
