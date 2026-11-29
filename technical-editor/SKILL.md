@@ -99,6 +99,13 @@ paragraph that argues two things at once, a missing orienting sentence atop a
 long derivation, a bullet list that should be prose, an argument a referee
 would attack.
 
+For a consequential sourced claim, reopen the passage in the cited version
+and compare it with the exact draft sentence. Read a table entry with its row
+and column headings. If the draft changes the population, comparison, or
+strength of the result, or attributes the writer's inference to the source,
+give the locator in the margin note and name the discrepancy. If the passage
+is unavailable, mark the claim unchecked and say which passage you need.
+
 If the draft is clean, say so. Do not invent Tier 2/3 changes to look busy. A
 short edit is a finished edit.
 

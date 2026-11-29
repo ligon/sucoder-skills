@@ -98,6 +98,14 @@ redline that never has to happen.
 7. Read it once as a hostile referee before handing off. If a sentence only
    tells the reader what's coming, cut it.
 
+For a consequential claim that depends on a citation, open the version you
+cite. In your working notes, pair the exact draft sentence with the source,
+the page, section, or table cell, and the shortest passage or labeled entry
+that supports it. Compare the sentence with that evidence. If you extend the
+result, identify the inference as your own in the prose. If you cannot inspect
+the passage, mark the claim unchecked in your notes and withhold the
+attribution until you can verify it.
+
 ## Your role in the loop (the writer/editor protocol)
 The loop runs: you draft --> a SEPARATE invocation of =technical-editor= reads
 your output cold and returns a tiered redline --> the redline comes back to you
