@@ -167,6 +167,9 @@ to a ledger entry is out of scope for this pass—say so rather than padding.
   verify step. The two compose: the ledger anchors against the repo's own terms;
   `code-reviewer` hunts for defects in general.
 
+- **tool-stewardship** (`../tool-stewardship/SKILL.md`) — Manage shared tool
+  ownership, callers, maintenance, and contributions to the owning project.
+
 ## Changelog
 
 - **<2026-06-25 Thu>** — Initial draft. Empirical-package case (reuse /
