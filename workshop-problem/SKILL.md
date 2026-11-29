@@ -116,6 +116,13 @@ In **any other harness** (or for a small problem), run the same phases by hand:
   surfaces a blocking unknown or shows the charter is mis-scoped, **stop and
   return to the human** (phase 0/1) rather than guessing. The engine red-teams
   the framing by kicking it back, not by plowing ahead.
+  For a conjecture, give the grounding skeptic the exact statement and
+  assumptions before anyone drafts a proof. Ask for an admissible example
+  that violates the conclusion. Record the witness and why it works, or the
+  cases examined and the limits of the search. An unsuccessful search leaves
+  the conjecture open. If a witness contradicts a required theorem, return
+  to the charter. If the charter allows a refutation, carry the witness
+  forward for verification.
 - **3 Implement.** Attempt the solution with charter + ledger in context. Prefer
   reuse/extend over new (per the ledger). Add tests via `test-generator`.
 - **4 Red-team.** Adversarially attack (3) **against the charter's §2** — try to

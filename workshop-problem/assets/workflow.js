@@ -119,8 +119,13 @@ const CHARTER_BLOCK = `--- CHARTER (the contract; §2 is the definition-of-done 
 
 // ---- Phase 2: Ground ------------------------------------------------------
 phase('Ground')
+const conjecturePrompt = `If the charter concerns a conjecture, act as the skeptic before a proof is drafted.
+Use the exact statement and assumptions. Seek a case satisfying every assumption that violates the conclusion.
+Record the witness and verify those two facts in your summary. If proving the statement is required, return
+the counterexample as a blocker. If refutation satisfies the charter, pass the witness on for verification.
+If you find no witness, record the cases examined and the limits in your summary. The conjecture remains open.`
 const ground = await agent(
-  `${CHARTER_BLOCK}\n\nApply the prior-art-ledger discipline to THIS problem. Read-only except the ledger file (${ledgerPath}). Inventory the existing, tested machinery, the local definitions/conventions, and the invariants that bear on the charter. Decide reuse / extend / new for each quantity the task needs. Then judge the framing: if a load-bearing unknown remains, or the charter looks mis-scoped or self-contradictory, record it as a BLOCKER — do NOT paper over it. Return the structured result; enumerate the numerical correctness checks agreed in §2 and write or refresh the ledger at ${ledgerPath}.`,
+  `${CHARTER_BLOCK}\n\nApply the prior-art-ledger discipline to THIS problem. Read-only except the ledger file (${ledgerPath}). Inventory the existing, tested machinery, the local definitions/conventions, and the invariants that bear on the charter. Decide reuse / extend / new for each quantity the task needs. Then judge the framing: if a load-bearing unknown remains, or the charter looks mis-scoped or self-contradictory, record it as a BLOCKER — do NOT paper over it. Return the structured result; enumerate the numerical correctness checks agreed in §2 and write or refresh the ledger at ${ledgerPath}.\n\n${conjecturePrompt}`,
   { phase: 'Ground', label: 'ground', schema: GROUND },
 )
 
@@ -217,7 +222,7 @@ while (iters < MAX_ITERS) {
 // ---- Phase 6: Review ------------------------------------------------------
 phase('Review')
 const review = await agent(
-  `${CHARTER_BLOCK}\n\n--- FINAL ATTEMPT ---\nsummary: ${impl.summary}\nchanges: ${impl.changes.join('; ')}\ntests: ${(impl.tests || []).join('; ')}\nNumerical checks agreed during grounding: ${JSON.stringify(ground.numericalCriteria)}\nObserved numerical checks for this attempt: ${JSON.stringify(numericalChecks)}\n--- END ---\n\nFinal adversarial review, PR-style (code-reviewer for code, technical-editor for prose). Confirm each charter §2 criterion, including coverage of all numerical criteria and whether the recorded observations support them. List anything that MUST be fixed before sign-off and any residual risks the human should know. Be honest: do not approve if a §2 criterion is unmet.`,
+  `${CHARTER_BLOCK}\n\n--- FINAL ATTEMPT ---\nsummary: ${impl.summary}\nchanges: ${impl.changes.join('; ')}\ntests: ${(impl.tests || []).join('; ')}\nGrounding summary: ${ground.summary}\nNumerical checks agreed during grounding: ${JSON.stringify(ground.numericalCriteria)}\nObserved numerical checks for this attempt: ${JSON.stringify(numericalChecks)}\n--- END ---\n\nFinal adversarial review, PR-style (code-reviewer for code, technical-editor for prose). For a conjecture, verify the proof or counterexample required by the charter. A search that found no counterexample leaves the claim open. Confirm each charter §2 criterion, including coverage of all numerical criteria and whether the recorded observations support them. List anything that MUST be fixed before sign-off and any residual risks the human should know. Be honest: do not approve if a §2 criterion is unmet.`,
   { phase: 'Review', label: 'review', schema: REVIEW },
 )
 
