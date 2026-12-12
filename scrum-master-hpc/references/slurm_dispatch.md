@@ -99,10 +99,11 @@ up where it left off.
 
 ## Job Submission Template
 
-Minimal single-task job (free low-prio account, modest ask,
-saturate whatever the scheduler gives you):
+From the shared working directory visible to the compute node, create the
+log directory before submitting this single-task job.
 
 ```bash
+mkdir -p slurm_logs &&
 sbatch \
   --account=co_carleton \
   --partition=savio4_htc \
@@ -319,7 +320,9 @@ tests by file into one worker) or explicit locking.
 ## Array Jobs (Parallel Sweeps)
 
 For N independent tasks (e.g., one per country), prefer an array job
-over submitting N separate `sbatch` commands:
+over submitting N separate `sbatch` commands. Save this three-task example
+as `show_countries.sbatch` in your shared working directory. The index
+range covers each entry in `countries` once.
 
 ```bash
 #!/bin/bash
@@ -329,19 +332,27 @@ over submitting N separate `sbatch` commands:
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=01:00:00
-#SBATCH --job-name=build_countries
+#SBATCH --job-name=show_countries
 #SBATCH --output=slurm_logs/%x_%A_%a.out
-#SBATCH --array=0-29
+#SBATCH --array=0-2
 
-COUNTRIES=(Uganda Malawi Tanzania Nigeria Niger Mali Ethiopia ...)
-COUNTRY=${COUNTRIES[$SLURM_ARRAY_TASK_ID]}
-
-cd /path/to/project
-.venv/bin/python build_country.py "$COUNTRY"
+set -euo pipefail
+countries=(Uganda Malawi Tanzania)
+index=${SLURM_ARRAY_TASK_ID:?Run as a Slurm array element}
+country=${countries[$index]:?No country for this array index}
+printf '%s\n' "$country"
 ```
 
-Benefits: single submission, shared log directory, Slurm schedules
-them efficiently, `scancel $JOB_ID` cancels the whole array.
+Submit from that same working directory so Slurm can open the log files
+on the compute node.
+
+```bash
+mkdir -p slurm_logs && sbatch show_countries.sbatch
+```
+
+Replace `printf` with your project command once the example is working.
+When changing the task list, update the bounds to match. The array takes a
+single submission and produces a distinct log for each element.
 
 ## Environment Setup
 
@@ -373,16 +384,10 @@ other nodes**.
 - **Don't use for**: anything you need to retrieve after the job ends
   (unless you copy it back to shared storage before exit)
 
-Pattern for a fast build:
-
-```bash
-# Copy venv to local disk for fast imports
-cp -r /shared/project/.venv /local/venv
-/local/venv/bin/python -c "import project; project.build()"
-
-# Write outputs to shared storage
-/local/venv/bin/python -c "project.write_output('/shared/project/out/')"
-```
+On Savio, stage temporary files below the scheduler-provided
+`/local/job${SLURM_JOB_ID}` directory and write retained outputs to shared
+storage. For Python environments, use the existing
+[verified image staging recipe](node_local_staging.md#prefer-a-single-file-image-over-a-tar-pipe).
 
 ## Monitoring Running Jobs
 
@@ -402,6 +407,122 @@ tail -f slurm_logs/my_task_$JOBID.out
 # Cancel a job
 scancel $JOBID
 ```
+
+### Bounded watch for one job
+
+Save the first block as `watch-slurm.sh` on the Slurm login host. It uses
+Bash and GNU `timeout` and `tail`. Pass a job ID or one array element ID,
+its stdout path, and a watch duration in seconds.
+
+```bash
+#!/usr/bin/env bash
+set -u
+
+job_id=${1:-}
+log=${2:-}
+limit=${3:-}
+interval=${SLURM_POLL_SECONDS:-30}
+if [[ ! $job_id =~ ^[0-9]+(_[0-9]+)?$ || -z $log ||
+      ! $limit =~ ^[1-9][0-9]*$ || ! $interval =~ ^[1-9][0-9]*$ ]]; then
+  printf 'Usage: bash watch-slurm.sh JOB_ID LOG SECONDS\n' >&2
+  exit 2
+fi
+
+signal='FAILED \[|ERROR \[|short test summary info|[0-9]+ (passed|failed|errors?)|^FAILED |^ERROR '
+exec 3< <(exec tail -n 40 -F -- "$log" 2>/dev/null)
+tail_pid=$!
+trap 'kill "$tail_pid" 2>/dev/null || :; wait "$tail_pid" 2>/dev/null || :' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+SECONDS=0
+previous_preemption=""
+last_check="no scheduler result"
+
+scheduler_query() {
+  local remaining=$((limit - SECONDS))
+  (( remaining > 0 )) || return 1
+  if (( remaining > 10 )); then remaining=10; fi
+  timeout -k 2s "${remaining}s" "$@"
+}
+
+observe_job() {
+  local queue rows row state exit_code preceding_preemption=$previous_preemption
+  previous_preemption=""
+  last_check="queue unavailable"
+  queue=$(scheduler_query squeue --local --me --array --noheader --format='%i' 2>/dev/null) || return
+  if grep -Fxq -- "$job_id" <<< "$queue"; then
+    last_check="job in queue"
+    return
+  fi
+
+  last_check="accounting unavailable"
+  rows=$(scheduler_query sacct --local --jobs="$job_id" --allocations --noheader \
+    --parsable2 --format='JobID%64,State%32,ExitCode%16' 2>/dev/null) || return
+  last_check="no unique accounting row"
+  row=$(awk -F '|' -v job="$job_id" '
+    { for (i = 1; i <= 3; i++) gsub(/^[ \t]+|[ \t]+$/, "", $i) }
+    $1 "" == job "" { print $2 "|" $3 }
+  ' <<< "$rows")
+  [[ -n $row && $row != *$'\n'* ]] || return
+  IFS='|' read -r state exit_code <<< "$row"
+  state=${state%% *}
+  last_check=$state
+  [[ $exit_code =~ ^[0-9]+:[0-9]+$ ]] || return
+  case "$state" in
+    PREEMPTED)
+      # Allow another queue check before accepting a preemption as final.
+      previous_preemption=$row
+      [[ $row == "$preceding_preemption" ]] || return
+      ;;
+    COMPLETED|FAILED|CANCELLED|TIMEOUT|BOOT_FAIL|DEADLINE|NODE_FAIL|OUT_OF_MEMORY|REVOKED) ;;
+    *) return ;;
+  esac
+
+  tail -n 40 -- "$log" 2>/dev/null | grep -E "$signal" || :
+  printf 'JOB %s STATE=%s EXIT_CODE=%s\n' "$job_id" "$state" "$exit_code"
+  if [[ $state == COMPLETED && $exit_code == 0:0 ]]; then exit 0; fi
+  exit 4
+}
+
+while (( SECONDS < limit )); do
+  observe_job
+  next_poll=$((SECONDS + interval))
+  if (( next_poll > limit )); then next_poll=$limit; fi
+  while (( (remaining = next_poll - SECONDS) > 0 )); do
+    if ! IFS= read -r -t "$remaining" -u 3 line; then
+      remaining=$((next_poll - SECONDS))
+      if (( remaining > 0 )); then sleep "$remaining"; fi
+      break
+    fi
+    if [[ $line =~ $signal ]]; then printf '%s\n' "$line"; fi
+  done
+done
+
+printf 'JOB %s OUTCOME=unavailable (watch deadline reached, last check: %s)\n' "$job_id" "$last_check"
+exit 3
+```
+
+Assign the ID from the actual submission before constructing the log path.
+The following example assumes `pytest_%j.out` for a single job or
+`pytest_%A_%a.out` for an array. Use the same command in `Monitor` where
+available, or run it directly from a shell.
+
+```bash
+job_id=33329846  # replace with the submitted job or array element ID
+log="slurm_logs/session/pytest_${job_id}.out"
+bash watch-slurm.sh "$job_id" "$log" 1800
+```
+
+The watcher reads one exact allocation from `sacct` after it leaves the
+live queue. A requeued element in `squeue` takes precedence over an older
+preemption record. The final line includes the Slurm exit code and signal.
+Exit 0 means `COMPLETED` with `0:0`, 4 means a terminal failure, and 3 means
+the watch ended without a confirmed result. Keep the original job ID and
+check again if needed. A watcher exit never changes the scheduler job.
+The default poll interval is 30 seconds.
+[Slurm state codes](https://slurm.schedmd.com/job_state_codes.html) and
+[accounting fields](https://slurm.schedmd.com/sacct.html) describe the records.
 
 ## DVC Lock Contention in Parallel Jobs
 

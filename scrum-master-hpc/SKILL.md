@@ -865,9 +865,9 @@ running pytest, make, or a plain Python script.
 |---|---|---|
 | Target reads files at checkpoints? | Yes | No |
 | Mechanism | Bidirectional file channel | One-way filtered log stream |
-| Tool | Plain files + the agent's own Read tool | `Monitor` harness tool + `tail -F` |
+| Tool | Plain files + the agent's own Read tool | Bounded shell watcher, optionally run through `Monitor` |
 | Control | Append to `MESSAGES_TO_AGENT.txt` | `scancel JOBID` (binary) |
-| Completion signal | Agent writes a final report | `sacct -j JOBID --format=State` |
+| Completion signal | Agent writes a final report | Exact Slurm allocation state and exit code |
 
 Pick the right pattern for the target.  Do not try to use the agent
 pattern for Slurm jobs — a pytest subprocess cannot re-read a
@@ -927,100 +927,21 @@ directory already contains both files and its prelude names them, so
 use those rather than creating your own (see
 [references/sucoder_dispatch.md](references/sucoder_dispatch.md)).
 
-### Slurm jobs: one-way filtered Monitor
+### Slurm jobs: bounded log and scheduler watch
 
-A Slurm job is a deterministic process — pytest, make, a Python
-script — that cannot read steering files.  Observability is
-one-way, from the job's logs to the scrum master.  The right tool
-is the harness's **`Monitor`**, which streams filtered stdout from a
-background shell script into the chat as notifications.
+Start the [bounded watcher](references/slurm_dispatch.md#bounded-watch-for-one-job)
+with the exact job or array element ID from submission and its matching log
+path. Run it through the harness's `Monitor` if available, or use the same
+command in a shell. Choose a deadline that allows for queueing and accounting
+lag.
 
-**Attach Monitor at dispatch time, not later.**  Polling `squeue`
-and `tail`-ing logs by hand means you waste context reading raw
-output and only notice problems when you think to look.  Monitor
-pushes the signal to you: matching log lines become notifications,
-and you keep working until something matters.
+Keep log output to failures and summaries so the monitor can deliver useful
+notifications. Use the queue and the exact accounting row to decide when the
+job is finished. A watcher deadline or scheduler error leaves the outcome
+unavailable. Retain the original job ID for the next check.
 
-**The filter is the whole discipline.**  Every stdout line from the
-Monitor command becomes a chat notification, so you must emit only
-the lines that carry signal.  Raw `tail -f` on a pytest log is a
-flood — every PASSED line, every progress percentage, every
-`make[1]: Entering directory` — and the harness will auto-stop an
-over-producing monitor.  Design the filter around failure signals
-and summary lines, never progress.
-
-Reference implementation for a pytest Slurm job:
-
-```bash
-LOG=slurm_logs/session/pytest_${JOBID}.out
-JOBID=33329846
-
-echo "=== monitor attached $(date +%H:%M:%S) jobid=$JOBID ==="
-
-# Catch-up: emit any past failures/errors/summaries already in the log
-grep -E 'FAILED \[|ERROR \[|short test summary info|[0-9]+ passed' \
-    "$LOG" 2>/dev/null | tail -40
-
-# Live stream: only lines that carry signal
-tail -n 0 -F "$LOG" 2>/dev/null | \
-  grep --line-buffered -E \
-    'FAILED \[|ERROR \[|short test summary info|[0-9]+ passed.*[0-9]+ (failed|error)|^FAILED |^ERROR ' &
-TAIL_PID=$!
-
-# Poll Slurm for job completion every 30s
-while true; do
-    state=$(sacct -j $JOBID --format=State --noheader --parsable2 \
-              2>/dev/null | head -1 | tr -d ' ')
-    case "$state" in
-        COMPLETED|FAILED|CANCELLED*|TIMEOUT|NODE_FAIL|OUT_OF_MEMORY)
-            sleep 5  # let the log flush
-            echo "=== JOB $JOBID EXITED STATE=$state $(date +%H:%M:%S) ==="
-            tail -5 "$LOG" 2>/dev/null
-            kill "$TAIL_PID" 2>/dev/null
-            exit 0
-            ;;
-    esac
-    sleep 30
-done
-```
-
-Dispatch this with `Monitor(persistent=true, ...)` so the watch
-survives for the whole job.  When Slurm reports a terminal state,
-the script emits one final marker line, tails a few lines for
-immediate context, and self-terminates.
-
-**Filter design principles:**
-
-- **Emit only signal.**  For pytest: `FAILED [`, `ERROR [`,
-  `short test summary info`, and the blended-count summary
-  (`257 passed, 6 failed, 50 skipped`).  For `make`:
-  `^make.*Error`, `^Error:`, and an explicit completion marker
-  you echo yourself.
-- **Always use `grep --line-buffered`** inside pipes.  Without it,
-  pipe buffering delays events by minutes, and the job-exit
-  notification can land before the failure notifications.
-- **Catch up on attach.**  A plain `grep` over the existing log
-  before starting the live `tail -F` picks up any failures that
-  happened between dispatch and monitor attach.  The harness
-  batches lines emitted within 200ms into one notification, so the
-  catch-up grep arrives as a single event.
-- **Poll Slurm state for completion, not the log.**  A pytest
-  process can crash without writing a final line; `sacct` is
-  authoritative.
-- **Tight exit signaling.**  On completion, emit one clear marker
-  line (`=== JOB X EXITED STATE=Y ===`), flush the log with a
-  short `sleep`, tail the last few lines for immediate context,
-  then `exit 0`.  No open-ended tails.
-
-**What never belongs in the filter:** `PASSED`, `SKIPPED`,
-progress percentages, `make[1]: Entering directory`, DVC pull
-progress, raw parquet reads, INFO-level logs.  Anything that fires
-more than once every few minutes under normal operation.
-
-**Combining with cost tracking.**  At the end of a monitored
-session, re-run `check_usage.sh -a <account>` to get the session's
-SU delta.  Record both the job exit state and the SU cost in the
-handoff note.
+At the end of the session, re-run `check_usage.sh -a <account>` and record the
+job exit state and SU delta in the handoff.
 
 ### Backgrounded jobs: the wait-loop must *be* the backgrounded command
 
